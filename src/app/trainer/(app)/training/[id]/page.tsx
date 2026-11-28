@@ -50,14 +50,15 @@ export default async function TrainingDetailPage({ params }: { params: Promise<{
       </Card>
 
       {!cancelled && (
-        <Card>
+        <Card id="anwesenheit" className="scroll-mt-28">
           <CardHeader>
             <CardTitle>An-/Abmeldungen & Anwesenheit</CardTitle>
             <div className="flex flex-wrap gap-1.5 pt-1">
               <Badge variant="success">{sum.registered} angemeldet</Badge>
               <Badge variant="muted">{sum.declined} abgemeldet</Badge>
               {sum.recorded && <Badge variant="default">{sum.present} da</Badge>}
-              {sum.noShow > 0 && <Badge variant="warning">{sum.noShow} unentschuldigt</Badge>}
+              {sum.excused > 0 && <Badge variant="warning">{sum.excused} entschuldigt</Badge>}
+              {sum.absent > 0 && <Badge variant="destructive">{sum.absent} unentschuldigt</Badge>}
             </div>
           </CardHeader>
           <CardContent>

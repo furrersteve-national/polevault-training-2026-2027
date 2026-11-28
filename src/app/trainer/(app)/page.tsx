@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { CalendarOffIcon, ChevronRightIcon, PlusIcon } from 'lucide-react';
+import { CalendarOffIcon, ChevronRightIcon, PlusIcon, UsersIcon } from 'lucide-react';
 import { PageTitle } from '@/components/layout/app-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,18 +31,16 @@ export default async function TrainerSessionsPage() {
   // Anwesenheitsstatistik über alle vergangenen Trainings mit erfasster Anwesenheit
   const held = sessions.filter((s) => s.status === 'planned' && s.date <= today);
   const statRows = names.map((name) => {
-    let recorded = 0, present = 0, declined = 0, noShow = 0;
+    let recorded = 0, present = 0, excused = 0, absent = 0;
     for (const s of held) {
       const row = buildRoster(s.id, names, rsvps, presence).find((r) => r.athlete === name);
-      if (!row) continue;
-      if (row.rsvp === 'no') declined++;
-      if (row.present !== null) {
-        recorded++;
-        if (row.present) present++;
-        else if (row.rsvp === 'yes') noShow++;
-      }
+      if (!row || row.presence === null) continue;
+      recorded++;
+      if (row.presence === 'present') present++;
+      else if (row.presence === 'excused') excused++;
+      else absent++;
     }
-    return { name, recorded, present, declined, noShow, rate: recorded ? Math.round((present / recorded) * 100) : null };
+    return { name, recorded, present, excused, absent, rate: recorded ? Math.round((present / recorded) * 100) : null };
   });
 
   return (
@@ -87,8 +85,8 @@ export default async function TrainerSessionsPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead className="text-right">Da</TableHead>
-                <TableHead className="text-right">Abgemeldet</TableHead>
-                <TableHead className="text-right" title="Angemeldet, aber nicht gekommen">Unentschuldigt</TableHead>
+                <TableHead className="text-right">Entschuldigt</TableHead>
+                <TableHead className="text-right" title="Gefehlt ohne Entschuldigung">Unentschuldigt</TableHead>
                 <TableHead className="text-right">Quote</TableHead>
               </TableRow>
             </TableHeader>
@@ -97,8 +95,8 @@ export default async function TrainerSessionsPage() {
                 <TableRow key={r.name}>
                   <TableCell className="font-medium">{r.name}</TableCell>
                   <TableCell className="text-right">{r.present}/{r.recorded}</TableCell>
-                  <TableCell className="text-right">{r.declined}</TableCell>
-                  <TableCell className={`text-right ${r.noShow ? 'font-semibold text-destructive' : ''}`}>{r.noShow}</TableCell>
+                  <TableCell className="text-right">{r.excused}</TableCell>
+                  <TableCell className={`text-right ${r.absent ? 'font-semibold text-destructive' : ''}`}>{r.absent}</TableCell>
                   <TableCell className="text-right">{r.rate === null ? '–' : `${r.rate} %`}</TableCell>
                 </TableRow>
               ))}
@@ -136,8 +134,8 @@ function NextSessionCard({ session, summary, today, declinedNames }: { session: 
             ))}
           </ul>
         )}
-        <Button asChild variant="outline" className="self-start">
-          <Link href={`/trainer/training/${session.id}`}>Details & Anwesenheit <ChevronRightIcon /></Link>
+        <Button asChild size="lg" className="w-full sm:w-fit">
+          <Link href={`/trainer/training/${session.id}#anwesenheit`}><UsersIcon /> An-/Abmeldungen & Anwesenheit <ChevronRightIcon /></Link>
         </Button>
       </CardContent>
     </Card>
@@ -163,7 +161,8 @@ function SessionList({ sessions, summaryOf, today, isPast }: { sessions: Session
                     {isPast && sum.recorded ? (
                       <>
                         <Badge variant="success">{sum.present} da</Badge>
-                        {sum.noShow > 0 && <Badge variant="warning">{sum.noShow} unentschuldigt</Badge>}
+                        {sum.excused > 0 && <Badge variant="warning">{sum.excused} entschuldigt</Badge>}
+                        {sum.absent > 0 && <Badge variant="destructive">{sum.absent} unentschuldigt</Badge>}
                       </>
                     ) : (
                       <>

@@ -7,7 +7,7 @@ import { fail, run } from '@/lib/actions';
 import { isActiveAthlete, listAthletes } from '@/features/athletes/queries';
 import { getSession } from '@/features/sessions/queries';
 import { rsvpLocked } from '@/features/sessions/types';
-import { buildRoster, type RsvpStatus } from './lib';
+import { buildRoster, type PresenceStatus, type RsvpStatus } from './lib';
 import { presenceFor, rsvpsFor } from './queries';
 
 /** Athlet/in meldet sich für ein Training an oder ab (bis Trainingsbeginn). */
@@ -29,16 +29,19 @@ export async function setRsvp(sessionId: string, status: RsvpStatus, reason = ''
   }, status === 'yes' ? 'Du bist angemeldet.' : 'Du bist abgemeldet.');
 }
 
-/** Trainer: Anwesenheit einer Person setzen (true/false) oder zurücksetzen (null). */
-export async function setPresence(sessionId: string, athlete: string, present: boolean | null) {
+const STATUSES: PresenceStatus[] = ['present', 'excused', 'absent'];
+
+/** Trainer: Anwesenheit einer Person setzen (da/entschuldigt/fehlt) oder zurücksetzen (null). */
+export async function setPresence(sessionId: string, athlete: string, status: PresenceStatus | null) {
   return run(async () => {
     await requireTrainer();
-    if (present === null) {
+    if (status !== null && !STATUSES.includes(status)) fail('Ungültiger Status.');
+    if (status === null) {
       await rest(`attendance?session_id=eq.${enc(sessionId)}&athlete=eq.${enc(athlete)}`, { method: 'DELETE', prefer: 'return=minimal' });
     } else {
       await rest('attendance?on_conflict=session_id,athlete', {
         method: 'POST',
-        body: [{ session_id: sessionId, athlete, present, updated_at: new Date().toISOString() }],
+        body: [{ session_id: sessionId, athlete, status, present: status === 'present', updated_at: new Date().toISOString() }],
         prefer: 'resolution=merge-duplicates,return=minimal',
       });
     }
@@ -46,15 +49,18 @@ export async function setPresence(sessionId: string, athlete: string, present: b
   });
 }
 
-/** Trainer: Alle Angemeldeten als anwesend, alle Abgemeldeten als abwesend markieren (nur noch nicht erfasste). */
+/** Trainer: Alle Angemeldeten als «da», alle Abgemeldeten als «entschuldigt» markieren (nur noch nicht erfasste). */
 export async function markAsRegistered(sessionId: string) {
   return run(async () => {
     await requireTrainer();
     const [athletes, rsvps, presence] = await Promise.all([listAthletes(), rsvpsFor([sessionId]), presenceFor([sessionId])]);
     const roster = buildRoster(sessionId, athletes.map((a) => a.name), rsvps, presence);
     const rows = roster
-      .filter((r) => r.present === null)
-      .map((r) => ({ session_id: sessionId, athlete: r.athlete, present: r.rsvp === 'yes', updated_at: new Date().toISOString() }));
+      .filter((r) => r.presence === null)
+      .map((r) => {
+        const status: PresenceStatus = r.rsvp === 'yes' ? 'present' : 'excused';
+        return { session_id: sessionId, athlete: r.athlete, status, present: status === 'present', updated_at: new Date().toISOString() };
+      });
     if (rows.length) {
       await rest('attendance?on_conflict=session_id,athlete', { method: 'POST', body: rows, prefer: 'resolution=merge-duplicates,return=minimal' });
     }

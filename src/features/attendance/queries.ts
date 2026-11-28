@@ -13,5 +13,5 @@ export async function rsvpsOfAthlete(athlete: string): Promise<Rsvp[]> {
 
 export async function presenceFor(sessionIds: string[]): Promise<Presence[]> {
   if (!sessionIds.length) return [];
-  return restOr<Presence[]>(`attendance?select=session_id,athlete,present&session_id=in.${enc(inList(sessionIds))}`, []);
+  return restOr<Presence[]>(`attendance?select=session_id,athlete,present,status&session_id=in.${enc(inList(sessionIds))}`, []);
 }

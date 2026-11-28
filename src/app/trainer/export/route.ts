@@ -7,7 +7,7 @@ import { loadExercises } from '@/features/exercises/queries';
 import { allEntries } from '@/features/results/queries';
 import { listSessions } from '@/features/sessions/queries';
 import { presenceFor, rsvpsFor } from '@/features/attendance/queries';
-import { buildRoster } from '@/features/attendance/lib';
+import { buildRoster, PRESENCE_LABEL } from '@/features/attendance/lib';
 import { allRunups } from '@/features/runups/queries';
 
 export const dynamic = 'force-dynamic';
@@ -40,10 +40,10 @@ export async function GET(req: Request) {
     const planned = sessions.filter((s) => s.status === 'planned');
     const ids = planned.map((s) => s.id);
     const [rsvps, presence] = await Promise.all([rsvpsFor(ids), presenceFor(ids)]);
-    rows = [['Datum', 'Name', 'Anmeldung', 'Grund', 'Anwesend']];
+    rows = [['Datum', 'Name', 'Anmeldung', 'Grund', 'Anwesenheit']];
     for (const s of planned) {
       for (const r of buildRoster(s.id, athletes.map((a) => a.name), rsvps, presence)) {
-        rows.push([formatDate(s.date), r.athlete, r.rsvp === 'yes' ? 'angemeldet' : 'abgemeldet', r.reason, r.present === null ? '' : r.present ? 'ja' : 'nein']);
+        rows.push([formatDate(s.date), r.athlete, r.rsvp === 'yes' ? 'angemeldet' : 'abgemeldet', r.reason, r.presence === null ? '' : PRESENCE_LABEL[r.presence]]);
       }
     }
   }
